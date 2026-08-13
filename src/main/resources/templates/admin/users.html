@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Annotators – NLP Annotation</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/admin/dashboard}" class="nav-item">⊞ Dashboard</a>
+            <a th:href="@{/admin/users}" class="nav-item active">👥 Annotators</a>
+            <a th:href="@{/admin/datasets}" class="nav-item">📂 Datasets</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">Admin</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header">
+            <h2>Annotators</h2>
+        </header>
+        <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+        <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+        <div class="card">
+            <div class="card-header">
+                <h3>All Annotators</h3>
+                <a th:href="@{/admin/users/new}" class="btn btn-primary btn-sm">+ New Annotator</a>
+            </div>
+            <div class="card-body">
+                <div th:if="${#lists.isEmpty(users)}" class="empty-state">No annotators registered yet.</div>
+                <table class="table" th:unless="${#lists.isEmpty(users)}">
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Nom</th><th>Prénom</th><th>Username</th><th>Email</th>
+                            <th>Status</th><th>Spam Score</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u : ${users}" th:classappend="${u.spammer ? 'row-danger' : ''}">
+                            <td th:text="${u.id}"></td>
+                            <td th:text="${u.lastName}"></td>
+                            <td th:text="${u.firstName}"></td>
+                            <td th:text="${u.username}"></td>
+                            <td th:text="${u.email}"></td>
+                            <td>
+                                <span class="badge badge-danger" th:if="${u.spammer}">Spammer</span>
+                                <span class="badge badge-success" th:if="${u.enabled and !u.spammer}">Active</span>
+                                <span class="badge badge-secondary" th:if="${!u.enabled}">Disabled</span>
+                            </td>
+                            <td>
+                                <span th:if="${u.spamScore != null}"
+                                      th:text="${#numbers.formatDecimal(u.spamScore*100,1,1)+'%'}"></span>
+                                <span th:unless="${u.spamScore != null}">–</span>
+                            </td>
+                            <td th:text="${#temporals.format(u.createdAt,'dd/MM/yyyy')}"></td>
+                            <td class="action-cell">
+                                <a th:href="@{/admin/users/{id}/edit(id=${u.id})}" class="btn btn-sm btn-outline">Edit</a>
+                                <form th:if="${u.spammer}"
+                                      th:action="@{/admin/users/{id}/clear-spam(id=${u.id})}" method="post" style="display:inline">
+                                    <button class="btn btn-sm btn-warning" type="submit">Clear Spam</button>
+                                </form>
+                                <form th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post" style="display:inline"
+                                      onsubmit="return confirm('Delete this user?')">
+                                    <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

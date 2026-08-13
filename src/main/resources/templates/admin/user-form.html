@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title>User Form – NLP Annotation</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/admin/dashboard}" class="nav-item">⊞ Dashboard</a>
+            <a th:href="@{/admin/users}" class="nav-item active">👥 Annotators</a>
+            <a th:href="@{/admin/datasets}" class="nav-item">📂 Datasets</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">Admin</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header">
+            <h2 th:text="${editMode ? 'Edit Annotator' : 'New Annotator'}"></h2>
+        </header>
+        <div class="card" style="max-width:500px">
+            <div class="card-body">
+                <form th:action="${editMode ? '/admin/users/' + user.id + '/edit' : '/admin/users/new'}"
+                      method="post">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Prénom (First Name) *</label>
+                            <input type="text" name="firstName" class="form-control" th:value="${user != null ? user.firstName : ''}" required/>
+                        </div>
+                        <div class="form-group">
+                            <label>Nom (Last Name) *</label>
+                            <input type="text" name="lastName" class="form-control" th:value="${user != null ? user.lastName : ''}" required/>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Username *</label>
+                        <input type="text" name="username" class="form-control" required
+                               th:value="${user != null ? user.username : ''}"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" name="email" class="form-control" required
+                               th:value="${user != null ? user.email : ''}"/>
+                    </div>
+                    <div class="form-group">
+                        <label th:text="${editMode ? 'New Password (leave blank to keep)' : 'Password'}"></label>
+                        <input type="password" name="password" class="form-control"
+                               th:required="${!editMode}"/>
+                    </div>
+                    <div class="form-group" th:if="${editMode}">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="enabled"
+                                   th:checked="${user != null and user.enabled}"/>
+                            Account Enabled
+                        </label>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary"
+                                th:text="${editMode ? 'Update' : 'Create'}"></button>
+                        <a th:href="@{/admin/users}" class="btn btn-outline">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

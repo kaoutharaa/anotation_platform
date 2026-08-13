@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title>My Dashboard – NLP Annotation</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/annotator/dashboard}" class="nav-item active">⊞ Dashboard</a>
+            <a th:href="@{/annotator/stats}" class="nav-item">📊 My Stats</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">User</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header">
+            <h2>Welcome, <span sec:authentication="name"></span>!</h2>
+            <p>Your annotation tasks</p>
+        </header>
+
+        <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+
+        <!-- Stats -->
+        <div class="stats-grid" style="grid-template-columns:repeat(4,1fr)">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#eef2ff">✅</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${stats.totalAnnotated}">0</span>
+                    <span class="stat-label">Annotated</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fff7ed">⏳</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${stats.pending}">0</span>
+                    <span class="stat-label">Pending</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#f0fdf4">📈</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${#numbers.formatDecimal(stats.completionRate,1,1) + '%'}">0%</span>
+                    <span class="stat-label">Completion</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fef9c3">⚡</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${stats.avgDurationSeconds + 's'}">0s</span>
+                    <span class="stat-label">Avg. Speed</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="card" th:if="${stats.totalAssigned > 0}">
+            <div class="card-body">
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                    <span>Overall Progress</span>
+                    <span th:text="${stats.totalAnnotated + ' / ' + stats.totalAssigned}"></span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill"
+                         th:style="'width:' + ${stats.completionRate} + '%'"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dataset Tasks -->
+        <div class="card">
+            <div class="card-header"><h3>📂 Assigned Datasets / Tasks</h3></div>
+            <div class="card-body">
+                <div th:if="${#lists.isEmpty(datasetTasks)}" class="empty-state">
+                    🎉 No assigned datasets.
+                </div>
+                <table class="table" th:unless="${#lists.isEmpty(datasetTasks)}">
+                    <thead>
+                        <tr>
+                            <th>Id</th><th>Nom Dataset</th><th>Date Limite</th><th>% Avancement</th><th>Taille</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="dt : ${datasetTasks}">
+                            <td th:text="${dt.id}"></td>
+                            <td th:text="${dt.name}"></td>
+                            <td th:text="${dt.deadline != null ? #temporals.format(dt.deadline, 'dd/MM/yyyy') : '-'}"></td>
+                            <td>
+                                <div style="display:flex; align-items:center; gap:8px">
+                                    <div class="progress-bar" style="width: 100px; margin-bottom:0">
+                                        <div class="progress-fill" th:style="'width:' + ${dt.progress} + '%'"></div>
+                                    </div>
+                                    <span style="font-size:12px; font-weight:600" th:text="${dt.progress + '%'}"></span>
+                                </div>
+                            </td>
+                            <td th:text="${dt.total}"></td>
+                            <td>
+                                <a th:if="${dt.firstTaskId != null}" 
+                                   th:href="@{/annotator/annotate/{id}(id=${dt.firstTaskId})}" 
+                                   class="btn btn-sm btn-primary">Travailler</a>
+                                <span th:unless="${dt.firstTaskId != null}" class="badge badge-success">Terminé</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Annotate – NLP Platform</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/annotator/dashboard}" class="nav-item">⊞ Dashboard</a>
+            <a th:href="@{/annotator/stats}" class="nav-item">📊 My Stats</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">User</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header">
+            <div>
+                <a th:href="@{/annotator/dashboard}" class="breadcrumb-link">← Dashboard</a>
+                <h2>Annotation Task</h2>
+                <span class="text-muted" th:text="${currentIndex + ' of ' + totalTasks}"></span>
+            </div>
+        </header>
+
+        <!-- Progress bar -->
+        <div class="progress-bar" style="margin-bottom:20px">
+            <div class="progress-fill"
+                 th:style="'width:' + ${(currentIndex * 100.0) / totalTasks} + '%'"></div>
+        </div>
+
+        <!-- Dataset info -->
+        <div class="dataset-info-bar">
+            <span class="badge" th:text="${example.dataset.taskType.label}"></span>
+            <span th:text="${example.dataset.name}"></span>
+            <span class="text-muted">· ID: <span th:text="${example.externalId}"></span></span>
+        </div>
+
+        <!-- Text display -->
+        <div class="annotation-box">
+            <div class="text-panel" th:if="${!example.isPair()}">
+                <div class="text-label">Text</div>
+                <div class="text-content" th:text="${#lists.isEmpty(example.texts) ? '' : example.texts[0]}"></div>
+            </div>
+            <div th:if="${example.isPair()}" class="pair-panels">
+                <div class="text-panel">
+                    <div class="text-label">Text A</div>
+                    <div class="text-content" th:text="${#lists.isEmpty(example.texts) ? '' : example.texts[0]}"></div>
+                </div>
+                <div class="pair-separator">
+                    <span>VS</span>
+                </div>
+                <div class="text-panel">
+                    <div class="text-label">Text B</div>
+                    <div class="text-content" th:text="${#lists.size(example.texts) > 1 ? example.texts[1] : ''}"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Annotation form -->
+        <form th:action="@{/annotator/annotate/{id}(id=${assignment.id})}"
+              method="post" id="annotationForm">
+            <input type="hidden" name="duration" id="durationField" value="0"/>
+
+            <div class="categories-section">
+                <h3>Select a label:</h3>
+                <div class="category-buttons">
+                    <label th:each="cat : ${categories}"
+                           class="cat-btn-label"
+                           th:classappend="${existingAnnotation != null and existingAnnotation.category.id == cat.id ? ' selected' : ''}">
+                        <input type="radio" name="categoryId" th:value="${cat.id}"
+                               th:checked="${existingAnnotation != null and existingAnnotation.category.id == cat.id}"
+                               required/>
+                        <span th:text="${cat.name}"
+                              th:style="'--cat-color:' + cat.color"></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Previous annotation indicator -->
+            <div class="prev-annotation-note" th:if="${existingAnnotation != null}">
+                ✎ Previously annotated as: <strong th:text="${existingAnnotation.category.name}"></strong>
+            </div>
+
+            <!-- Navigation -->
+            <div class="annotation-nav">
+                <a th:href="${prevAssignment != null ? '/annotator/annotate/' + prevAssignment.id : '#'}"
+                   class="btn btn-outline"
+                   th:classappend="${prevAssignment == null ? ' disabled' : ''}">← Previous</a>
+
+                <button type="submit" class="btn btn-primary btn-lg">
+                    Save &amp; Next →
+                </button>
+
+                <a th:href="${nextAssignment != null ? '/annotator/annotate/' + nextAssignment.id : '/annotator/dashboard'}"
+                   class="btn btn-outline">Skip →</a>
+            </div>
+        </form>
+    </main>
+</div>
+
+<script>
+// Track annotation time
+const startTime = Date.now();
+document.getElementById('annotationForm').addEventListener('submit', function() {
+    const duration = Math.round((Date.now() - startTime) / 1000);
+    document.getElementById('durationField').value = duration;
+});
+
+// Keyboard shortcuts: 1,2,3... for categories
+const radios = document.querySelectorAll('input[name="categoryId"]');
+document.addEventListener('keydown', function(e) {
+    const n = parseInt(e.key);
+    if (n >= 1 && n <= radios.length) {
+        radios[n-1].checked = true;
+        radios[n-1].closest('.cat-btn-label').classList.add('selected');
+        radios.forEach((r, i) => { if (i !== n-1) r.closest('.cat-btn-label').classList.remove('selected'); });
+    }
+    if (e.key === 'Enter' && document.querySelector('input[name="categoryId"]:checked')) {
+        document.getElementById('annotationForm').submit();
+    }
+});
+
+// Visual selection feedback
+radios.forEach(radio => {
+    radio.addEventListener('change', function() {
+        document.querySelectorAll('.cat-btn-label').forEach(l => l.classList.remove('selected'));
+        if (this.checked) this.closest('.cat-btn-label').classList.add('selected');
+    });
+});
+</script>
+</body>
+</html>

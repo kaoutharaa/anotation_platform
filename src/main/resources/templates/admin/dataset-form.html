@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title>New Dataset – NLP Annotation</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/admin/dashboard}" class="nav-item">⊞ Dashboard</a>
+            <a th:href="@{/admin/users}" class="nav-item">👥 Annotators</a>
+            <a th:href="@{/admin/datasets}" class="nav-item active">📂 Datasets</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">Admin</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header"><h2>Create New Dataset</h2></header>
+        <div class="card" style="max-width:700px">
+            <div class="card-body">
+                <form th:action="@{/admin/datasets/new}" method="post">
+                    <div class="form-group">
+                        <label>Dataset Name *</label>
+                        <input type="text" name="name" class="form-control" required
+                               placeholder="e.g. Arabic Sentiment Dataset v1"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea name="description" class="form-control" rows="3"
+                                  placeholder="Brief description of the dataset and task..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Task Type *</label>
+                        <select name="taskType" class="form-control" id="taskTypeSelect" onchange="prefillCategories(this.value)">
+                            <option th:each="t : ${taskTypes}"
+                                    th:value="${t.name()}" th:text="${t.label}"></option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Categories (Labels)</label>
+                        <div id="categories-container">
+                            <div class="category-row">
+                                <input type="text" name="categoryNames" class="form-control" placeholder="Category name" style="flex:1"/>
+                                <input type="color" name="categoryColors" value="#4f46e5" title="Color"/>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="removeCategory(this)">✕</button>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="addCategory()" style="margin-top:8px">+ Add Category</button>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Create Dataset</button>
+                        <a th:href="@{/admin/datasets}" class="btn btn-outline">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+</div>
+<script>
+const taskDefaults = {
+    SIMILARITY: [{n:'similar',c:'#22c55e'},{n:'not similar',c:'#ef4444'}],
+    NLI: [{n:'entails',c:'#22c55e'},{n:'contradiction',c:'#ef4444'},{n:'neutral',c:'#f59e0b'}],
+    SENTIMENT: [{n:'positive',c:'#22c55e'},{n:'negative',c:'#ef4444'}],
+    CUSTOM: [{n:'class_1',c:'#4f46e5'},{n:'class_2',c:'#f59e0b'}]
+};
+function prefillCategories(type) {
+    const container = document.getElementById('categories-container');
+    container.innerHTML = '';
+    (taskDefaults[type] || []).forEach(cat => addCategoryWithValues(cat.n, cat.c));
+}
+function addCategory() { addCategoryWithValues('', '#6c757d'); }
+function addCategoryWithValues(name, color) {
+    const container = document.getElementById('categories-container');
+    const div = document.createElement('div');
+    div.className = 'category-row';
+    div.innerHTML = `<input type="text" name="categoryNames" class="form-control" placeholder="Category name" value="${name}" style="flex:1"/>
+        <input type="color" name="categoryColors" value="${color}" title="Color"/>
+        <button type="button" class="btn btn-sm btn-danger" onclick="removeCategory(this)">✕</button>`;
+    container.appendChild(div);
+}
+function removeCategory(btn) {
+    const row = btn.closest('.category-row');
+    if (document.querySelectorAll('.category-row').length > 1) row.remove();
+}
+// Prefill on load
+window.onload = () => prefillCategories(document.getElementById('taskTypeSelect').value);
+</script>
+</body>
+</html>

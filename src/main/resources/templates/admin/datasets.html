@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Datasets – NLP Annotation</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/admin/dashboard}" class="nav-item">⊞ Dashboard</a>
+            <a th:href="@{/admin/users}" class="nav-item">👥 Annotators</a>
+            <a th:href="@{/admin/datasets}" class="nav-item active">📂 Datasets</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">Admin</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header">
+            <h2>Datasets</h2>
+        </header>
+        <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+        <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+        <div class="card">
+            <div class="card-header">
+                <h3>All Datasets</h3>
+                <a th:href="@{/admin/datasets/new}" class="btn btn-primary btn-sm">+ New Dataset</a>
+            </div>
+            <div class="card-body">
+                <div th:if="${#lists.isEmpty(datasets)}" class="empty-state">No datasets yet.</div>
+                <table class="table" th:unless="${#lists.isEmpty(datasets)}">
+                    <thead>
+                        <tr>
+                            <th>Name</th><th>Task</th><th>% Avancement</th><th>Samples</th>
+                            <th>Annotations</th><th>Created</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="ds : ${datasets}">
+                            <td><a th:href="@{/admin/datasets/{id}(id=${ds.id})}" th:text="${ds.name}"></a></td>
+                            <td><span class="badge" th:text="${ds.taskType.label}"></span></td>
+                            <td>
+                                <div style="display:flex; align-items:center; gap:8px">
+                                    <div class="progress-bar" style="width: 80px; margin-bottom:0">
+                                        <div class="progress-fill" th:style="'width:' + ${progressMap[ds.id]} + '%'"></div>
+                                    </div>
+                                    <span style="font-size:12px; font-weight:600" th:text="${progressMap[ds.id] + '%'}"></span>
+                                </div>
+                            </td>
+                            <td th:text="${sampleCounts[ds.id] ?: 0}"></td>
+                            <td th:text="${annotationCounts[ds.id] ?: 0}"></td>
+                            <td th:text="${#temporals.format(ds.createdAt,'dd/MM/yyyy')}"></td>
+                            <td class="action-cell">
+                                <a th:href="@{/admin/datasets/{id}(id=${ds.id})}" class="btn btn-sm btn-outline">Détails</a>
+                                <a th:href="@{/admin/datasets/{id}#assign-section(id=${ds.id})}" class="btn btn-sm btn-primary">Ajouter Annotateurs</a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

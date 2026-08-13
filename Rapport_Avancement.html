@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Rapport d'avancement - Plateforme NLP</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.7;
+            color: #222;
+            max-width: 820px;
+            margin: 0 auto;
+            padding: 40px 50px;
+            font-size: 13px;
+        }
+        h1 {
+            text-align: center;
+            font-size: 18px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 6px;
+        }
+        .subtitle {
+            text-align: center;
+            font-size: 12px;
+            color: #555;
+            margin-bottom: 30px;
+        }
+        h2 {
+            color: #1a3a5c;
+            font-size: 15px;
+            margin-top: 28px;
+            border-left: 4px solid #1a3a5c;
+            padding-left: 8px;
+        }
+        h3 {
+            color: #2c5f8a;
+            font-size: 13px;
+            margin-top: 16px;
+        }
+        ul { margin: 8px 0 12px 0; }
+        li { margin-bottom: 6px; }
+        .formula-box {
+            background: #f4f4f4;
+            border-left: 4px solid #888;
+            padding: 10px 16px;
+            margin: 12px 0;
+            font-family: "Courier New", monospace;
+            font-size: 12px;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 12px 0;
+            font-size: 12px;
+        }
+        th {
+            background: #1a3a5c;
+            color: white;
+            padding: 7px 10px;
+            text-align: left;
+        }
+        td {
+            padding: 6px 10px;
+            border-bottom: 1px solid #ddd;
+        }
+        tr:nth-child(even) td { background: #f9f9f9; }
+        .tag {
+            display: inline-block;
+            background: #e8f0fe;
+            border: 1px solid #aac4ee;
+            color: #1a3a5c;
+            border-radius: 4px;
+            padding: 1px 7px;
+            font-size: 11px;
+            margin: 2px;
+        }
+        .note {
+            background: #fffbe6;
+            border: 1px solid #f0c040;
+            padding: 8px 14px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin: 10px 0;
+        }
+        hr { border: none; border-top: 1px solid #ddd; margin: 24px 0; }
+        @media print {
+            body { padding: 20px 30px; }
+        }
+    </style>
+</head>
+<body>
+
+<h1>Rapport d'avancement — Plateforme d'annotation NLP</h1>
+<p class="subtitle">ENSAH — Ingénierie des Données — 2025/2026</p>
+
+<h2>1. Introduction</h2>
+<p>
+Ce projet consiste à développer une plateforme web collaborative permettant à des annotateurs humains de lire et de classifier des textes selon différents types de tâches NLP (analyse de sentiment, similarité, inférence de langage naturel...). Les données récoltées constituent ensuite un corpus d'apprentissage qui sert à entraîner automatiquement des modèles de Machine Learning. L'application est développée avec Spring Boot 3.2 côté backend, Thymeleaf pour le rendu des pages, Spring Security pour la gestion des accès, et une base de données MySQL pour la persistance des données. Des scripts Python sont connectés directement à l'application pour le volet entraînement des modèles.
+</p>
+
+<hr>
+
+<h2>2. Fonctionnalités implémentées</h2>
+
+<h3>2.1 Gestion des utilisateurs et des rôles</h3>
+<p>L'application distingue deux types de comptes : l'<strong>Administrateur</strong> et l'<strong>Annotateur</strong>. L'admin peut créer, modifier ou désactiver des comptes directement depuis son tableau de bord. La sécurité est gérée par Spring Security, et les mots de passe sont systématiquement chiffrés en base de données (BCrypt). Au premier lancement, les comptes sont initialisés automatiquement (admin / admin, user1 / user1, etc.).</p>
+
+<h3>2.2 Importation et distribution des données</h3>
+<p>L'administrateur peut importer des textes à annoter en chargeant des fichiers CSV ou JSON. Chaque fichier contient des textes simples ou des paires de textes (pour les tâches de similarité). Une fois les données chargées, le système distribue automatiquement les textes aux annotateurs disponibles de façon aléatoire, afin d'équilibrer la charge de travail.</p>
+
+<h3>2.3 Interface d'annotation</h3>
+<p>Chaque annotateur accède à une interface épurée où les textes qui lui sont assignés s'affichent un par un. Il choisit une étiquette (label) d'un clic ou via les raccourcis clavier (1, 2, 3…). Il peut aussi naviguer librement (Précédent / Suivant / Ignorer). Le temps de réponse pour chaque annotation est enregistré automatiquement, ce qui servira plus tard à la détection de spam.</p>
+
+<h3>2.4 Stockage des annotations en base de données</h3>
+<p>Chaque annotation produite est persistée immédiatement en base de données MySQL dans la table <code>annotation</code>. Elle contient les informations suivantes :</p>
+<table>
+    <tr><th>Champ</th><th>Description</th></tr>
+    <tr><td>user_id</td><td>Identifiant de l'annotateur</td></tr>
+    <tr><td>example_id</td><td>Identifiant du texte annoté</td></tr>
+    <tr><td>category_id</td><td>Label choisi (ex : Positif, Négatif)</td></tr>
+    <tr><td>duration_seconds</td><td>Temps mis pour annoter (en secondes)</td></tr>
+    <tr><td>annotated_at</td><td>Horodatage exact de l'annotation</td></tr>
+</table>
+<p>Côté temps réel : les métriques (Kappa, scores de spam) sont calculées côté serveur à chaque fois que l'admin ouvre la page de détail d'un dataset. Il n'y a pas de WebSocket, mais les données sont toujours fraîches car elles sont recalculées à la demande directement depuis la base de données.</p>
+
+<hr>
+
+<h2>3. Détection de spam — Fonctionnement détaillé</h2>
+
+<h3>3.1 Principe</h3>
+<p>Un annotateur "spammeur" est une personne qui répond au hasard sans lire les textes, pour terminer ses tâches plus vite. Pour détecter ce comportement, l'application calcule un <strong>score de spam</strong> pour chaque annotateur. Ce score est basé sur deux signaux :</p>
+
+<h3>3.2 Signal 1 — Entropie de Shannon (poids : 60%)</h3>
+<p>Si un annotateur répond vraiment au hasard, il va répartir ses labels de façon quasi-uniforme. L'entropie de Shannon mesure justement ce niveau de désordre :</p>
+<div class="formula-box">
+    H(X) = − Σ P(xᵢ) × log₂(P(xᵢ))<br><br>
+    Entropie normalisée : H_norm = H(X) / log₂(n)<br>
+    <br>
+    avec n = nombre de catégories disponibles
+</div>
+<p>Une entropie normalisée proche de <strong>1.0</strong> signifie que l'annotateur répartit ses réponses de façon parfaitement uniforme (suspicion de hasard). Une entropie proche de <strong>0</strong> signifie qu'il choisit presque toujours la même catégorie (comportement cohérent ou spécialisé).</p>
+
+<h3>3.3 Signal 2 — Vitesse d'annotation (poids : 40%)</h3>
+<p>Le temps passé sur chaque texte est mesuré. Si un annotateur valide un texte en <strong>moins de 3 secondes</strong>, c'est considéré comme suspect (il n'a probablement pas eu le temps de lire). Le score de vitesse est la proportion d'annotations réalisées en moins de 3 secondes :</p>
+<div class="formula-box">
+    SpeedScore = (nombre d'annotations ≤ 3 secondes) / (total des annotations)
+</div>
+
+<h3>3.4 Score de spam final</h3>
+<div class="formula-box">
+    SpamScore = 0.6 × H_norm + 0.4 × SpeedScore
+</div>
+<p>Si ce score dépasse <strong>0.7</strong>, l'annotateur est automatiquement marqué comme spammeur dans la base de données (champ <code>is_spammer = true</code>). L'admin peut voir ces utilisateurs signalés dans son tableau de bord et décider de lever le signalement si c'est une erreur.</p>
+
+<h3>3.5 Ce que l'application fait des données des spammeurs</h3>
+<p>Une fois un annotateur identifié comme spammeur, ses annotations ne sont <strong>pas supprimées</strong> de la base de données, elles sont simplement <strong>exclues</strong> de toute opération ultérieure :</p>
+<ul>
+    <li>Lors du calcul du <strong>Fleiss' Kappa</strong>, seules les annotations des utilisateurs non-spammeurs sont prises en compte.</li>
+    <li>Lors de l'<strong>export des données</strong> pour l'entraînement du modèle (<code>exportToCsvForTraining</code>), la ligne correspondante est ignorée grâce au filtre : <code>if (ann.getUser().isSpammer()) continue;</code></li>
+    <li>Les annotations des spammeurs restent visibles dans l'export brut standard (pour audit), mais sont clairement marquées avec la colonne <code>is_spammer = true</code>.</li>
+</ul>
+<div class="note">
+    ⚠️ Concrètement : le modèle ML ne sera jamais entraîné sur des données potentiellement fausses produites par des annotateurs qui ont cliqué au hasard. C'est une garantie de qualité des données d'apprentissage.
+</div>
+
+<hr>
+
+<h2>4. Le modèle ML — Comment ça marche</h2>
+
+<h3>4.1 Déclenchement de l'entraînement</h3>
+<p>L'administrateur lance l'entraînement depuis l'interface web en cliquant sur le bouton "Lancer l'entraînement". Cela déclenche côté Java la méthode <code>runTrainingAsync()</code> qui s'exécute en arrière-plan (annotation <code>@Async</code>), sans bloquer l'interface.</p>
+
+<h3>4.2 Préparation des données</h3>
+<p>Avant d'appeler le script Python, l'application fait les étapes suivantes :</p>
+<ul>
+    <li>Exporte toutes les annotations du dataset en CSV, <strong>en excluant automatiquement les spammeurs</strong>.</li>
+    <li>Écrit ce fichier CSV dans un dossier temporaire sur le serveur.</li>
+    <li>Passe le chemin de ce fichier au script Python via l'argument <code>--data</code>.</li>
+</ul>
+
+<h3>4.3 Le script Python (train.py)</h3>
+<p>Le script reçoit les annotations propres et réalise les opérations suivantes :</p>
+<ul>
+    <li>Charge les données depuis le fichier CSV.</li>
+    <li>Affiche la distribution des catégories (pour vérification).</li>
+    <li>Entraîne le modèle choisi (Naive Bayes par défaut) sur plusieurs epochs.</li>
+    <li>Affiche à chaque epoch la <strong>loss</strong> et l'<strong>accuracy</strong> pour suivre la progression.</li>
+    <li>En sortie finale : affiche le score <code>accuracy</code>, le score <code>f1</code>, et la matrice de confusion.</li>
+</ul>
+
+<h3>4.4 Récupération et stockage des résultats</h3>
+<p>Pendant que le script tourne, Java lit les logs en temps réel et les sauvegarde progressivement dans la table <code>training_history</code> de la base de données. À la fin de l'exécution, les métriques finales sont extraites des logs par des expressions régulières, et l'entrée dans <code>training_history</code> est mise à jour avec :</p>
+<table>
+    <tr><th>Champ</th><th>Contenu</th></tr>
+    <tr><td>accuracy</td><td>Score de précision global du modèle</td></tr>
+    <tr><td>f1_score</td><td>Score F1 (équilibre précision / rappel)</td></tr>
+    <tr><td>confusion_matrix</td><td>Matrice de confusion brute</td></tr>
+    <tr><td>status</td><td>COMPLETED ou FAILED</td></tr>
+    <tr><td>logs</td><td>Toute la sortie console du script Python</td></tr>
+</table>
+<p>L'admin peut ensuite consulter l'historique de tous les entraînements depuis son interface.</p>
+
+<hr>
+
+<h2>5. Ce qu'il reste à faire</h2>
+<ul>
+    <li><strong>Vidéo de démonstration :</strong> enregistrement du parcours complet (import → annotation → détection spam → entraînement).</li>
+    <li><strong>Robustesse :</strong> améliorer les messages d'erreur pour les imports de fichiers mal formatés.</li>
+    <li><strong>Interface :</strong> améliorer l'affichage de la matrice de confusion dans l'interface web.</li>
+</ul>
+
+</body>
+</html>

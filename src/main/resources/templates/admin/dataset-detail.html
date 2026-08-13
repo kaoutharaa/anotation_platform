@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="${dataset.name + ' – NLP Annotation'}"></title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/admin/dashboard}" class="nav-item">⊞ Dashboard</a>
+            <a th:href="@{/admin/users}" class="nav-item">👥 Annotators</a>
+            <a th:href="@{/admin/datasets}" class="nav-item active">📂 Datasets</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">Admin</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header">
+            <div>
+                <a th:href="@{/admin/datasets}" class="breadcrumb-link">← Datasets</a>
+                <h2 th:text="${dataset.name}"></h2>
+                <span class="badge" th:text="${dataset.taskType.label}"></span>
+            </div>
+        </header>
+
+        <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+        <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+        <!-- Stats row -->
+        <div class="stats-grid" style="grid-template-columns: repeat(4,1fr)">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#eef2ff">📄</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${sampleCount}">0</span>
+                    <span class="stat-label">Text Samples</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#f0fdf4">✅</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${annotationCount}">0</span>
+                    <span class="stat-label">Annotations</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fff7ed">🏷️</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${#lists.size(categories)}">0</span>
+                    <span class="stat-label">Categories</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#f0fdf4">κ</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${kappa != null ? kappa : 'N/A'}"></span>
+                    <span class="stat-label">Fleiss' Kappa</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kappa interpretation -->
+        <div class="card" th:if="${kappa != null}">
+            <div class="card-body" style="padding:12px 20px">
+                <strong>Agreement Quality:</strong>
+                <span th:text="${kappaInterpretation}"></span>
+                (κ = <span th:text="${kappa}"></span>)
+            </div>
+        </div>
+
+        <!-- Categories -->
+        <div class="card">
+            <div class="card-header"><h3>Categories</h3></div>
+            <div class="card-body">
+                <div th:if="${#lists.isEmpty(categories)}" class="empty-state">No categories defined.</div>
+                <div class="category-chips" th:unless="${#lists.isEmpty(categories)}">
+                    <span class="category-chip" th:each="c : ${categories}"
+                          th:style="'background:' + c.color + '22; border-color:' + c.color"
+                          th:text="${c.name}"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Two-column actions -->
+        <div class="two-col-grid">
+            <!-- Import -->
+            <div class="card">
+                <div class="card-header"><h3>📥 Import Data</h3></div>
+                <div class="card-body">
+                    <p class="text-muted">Upload a CSV or JSON file. Required columns: <code>text1</code> (and optionally <code>text2</code> for pair tasks).</p>
+                    <form th:action="@{/admin/datasets/{id}/import(id=${dataset.id})}"
+                          method="post" enctype="multipart/form-data">
+                        <div class="form-group">
+                            <input type="file" name="file" class="form-control" accept=".csv,.json" required/>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Import</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Assign -->
+            <div class="card" id="assign-section">
+                <div class="card-header"><h3>🔀 Auto-Assign</h3></div>
+                <div class="card-body">
+                    <form th:action="@{/admin/datasets/{id}/assign(id=${dataset.id})}" method="post">
+                        <div class="form-group">
+                            <label>Select Annotators</label>
+                            <div class="checkbox-list">
+                                <label class="checkbox-label" th:each="a : ${annotators}">
+                                    <input type="checkbox" name="annotatorIds" th:value="${a.id}"
+                                           th:disabled="${a.spammer}"/>
+                                    <span th:text="${a.username}"></span>
+                                    <span class="badge badge-danger badge-xs" th:if="${a.spammer}">spam</span>
+                                </label>
+                            </div>
+                        </div>
+                        <!-- Removed samplesPerAnnotator as distribution is now automatic and equal -->
+                        <button type="submit" class="btn btn-primary">Assign</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Export -->
+            <div class="card">
+                <div class="card-header"><h3>📤 Export Annotations</h3></div>
+                <div class="card-body">
+                    <p class="text-muted">Download all annotations for this dataset.</p>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap">
+                        <a th:href="@{/admin/datasets/{id}/export/csv(id=${dataset.id})}"
+                           class="btn btn-outline">Download CSV</a>
+                        <a th:href="@{/admin/datasets/{id}/export/json(id=${dataset.id})}"
+                           class="btn btn-outline">Download JSON</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Spam Detection -->
+            <div class="card">
+                <div class="card-header"><h3>🚨 Spam Detection</h3></div>
+                <div class="card-body">
+                    <p class="text-muted">Detect annotators who annotate randomly based on entropy and annotation speed.</p>
+                    <form th:action="@{/admin/datasets/{id}/detect-spam(id=${dataset.id})}" method="post">
+                        <button type="submit" class="btn btn-warning"
+                                onclick="return confirm('Run spam detection? This will flag suspicious annotators.')">
+                            Run Spam Detection
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3>👥 Assigned Annotators</h3></div>
+            <div class="card-body">
+                <div th:if="${#lists.isEmpty(assignedAnnotators)}" class="empty-state">No annotators currently assigned.</div>
+                <table class="table" th:unless="${#lists.isEmpty(assignedAnnotators)}">
+                    <thead>
+                        <tr>
+                            <th>Username</th><th>Email</th><th>Progress</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u : ${assignedAnnotators}">
+                            <td th:text="${u.username}"></td>
+                            <td th:text="${u.email}"></td>
+                            <td>
+                                <span class="badge badge-success badge-xs" th:text="${(userAnnotationCounts != null and userAnnotationCounts.get(u.id) != null) ? userAnnotationCounts.get(u.id) : 0} + ' / ' + ${(userAssignmentCounts != null and userAssignmentCounts.get(u.id) != null) ? userAssignmentCounts.get(u.id) : 0}"></span>
+                            </td>
+                            <td>
+                                <form th:action="@{/admin/datasets/{id}/unassign(id=${dataset.id})}" method="post" style="display:inline">
+                                    <input type="hidden" name="userId" th:value="${u.id}"/>
+                                    <button type="submit" class="btn btn-sm btn-danger" 
+                                            onclick="return confirm('Unassign this annotator? Pending tasks will be removed, but completed work is kept.')">
+                                        Désaffecter
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Training -->
+        <div class="card">
+            <div class="card-header"><h3>🤖 NLP Model Training</h3></div>
+            <div class="card-body">
+                <form th:action="@{/admin/datasets/{id}/train(id=${dataset.id})}" method="post" id="trainForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Script Type</label>
+                            <select name="scriptType" class="form-control">
+                                <option value="TRAIN">Train</option>
+                                <option value="TEST">Test / Evaluate</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Model</label>
+                            <select name="model" class="form-control">
+                                <option value="naive_bayes">Naive Bayes</option>
+                                <option value="svm">SVM</option>
+                                <option value="lstm">LSTM</option>
+                                <option value="bert">BERT</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Epochs</label>
+                            <input type="number" name="epochs" class="form-control" value="10" min="1" max="100"/>
+                        </div>
+                        <div class="form-group" style="align-self:flex-end">
+                            <button type="submit" class="btn btn-primary">🚀 Launch</button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Training histories -->
+                <div th:unless="${#lists.isEmpty(trainingHistories)}" style="margin-top:20px">
+                    <h4 style="margin-bottom:10px">Training History</h4>
+                    <table class="table">
+                        <thead><tr><th>Type</th><th>Model/Params</th><th>Accuracy</th><th>F1</th><th>Status</th><th>Date</th><th>Logs</th></tr></thead>
+                        <tbody>
+                            <tr th:each="h : ${trainingHistories}">
+                                <td th:text="${h.scriptType}"></td>
+                                <td th:text="${h.parameters}"></td>
+                                <td th:text="${h.accuracy != null ? #numbers.formatDecimal(h.accuracy*100,1,2)+'%' : '–'}"></td>
+                                <td th:text="${h.f1Score != null ? #numbers.formatDecimal(h.f1Score,1,4) : '–'}"></td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${h.status.name()=='COMPLETED'?'badge-success':h.status.name()=='FAILED'?'badge-danger':'badge-warning'}"
+                                          th:text="${h.status}"></span>
+                                </td>
+                                <td th:text="${#temporals.format(h.startedAt,'dd/MM HH:mm')}"></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline"
+                                            th:onclick="|showLogs(${h.id})|">View</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Text Samples (New section per CDC) -->
+        <div class="card">
+            <div class="card-header"><h3>📄 Text Samples</h3></div>
+            <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                <div th:if="${#lists.isEmpty(examples)}" class="empty-state">No samples imported yet.</div>
+                <table class="table" th:unless="${#lists.isEmpty(examples)}">
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Content / Text</th><th>Assignments</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="ex : ${examples}">
+                            <td th:text="${ex.externalId}"></td>
+                            <td th:text="${ex.texts.size() > 0 ? ex.texts[0] : '-'}"></td>
+                            <td th:text="${ex.assignedCount}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Log modal -->
+<div id="logModal" class="modal" style="display:none">
+    <div class="modal-backdrop" onclick="closeLogs()"></div>
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>Training Logs</h3>
+            <button onclick="closeLogs()" class="btn-close">✕</button>
+        </div>
+        <pre id="logContent" class="log-output">Loading...</pre>
+    </div>
+</div>
+
+<script>
+let logPollInterval = null;
+
+function showLogs(id) {
+    const modal = document.getElementById('logModal');
+    const content = document.getElementById('logContent');
+    modal.style.display = 'flex';
+    content.textContent = 'Loading logs...';
+    
+    if (logPollInterval) clearInterval(logPollInterval);
+
+    const update = () => {
+        fetch('/admin/training/' + id)
+            .then(r => r.json())
+            .then(d => {
+                content.textContent = d.logs || 'Waiting for output...';
+                // Scroll to bottom
+                content.scrollTop = content.scrollHeight;
+                
+                if (d.status !== 'RUNNING') {
+                    if (logPollInterval) {
+                        clearInterval(logPollInterval);
+                        logPollInterval = null;
+                    }
+                }
+            })
+            .catch(() => {
+                content.textContent = 'Error loading logs.';
+                if (logPollInterval) clearInterval(logPollInterval);
+            });
+    };
+
+    update();
+    logPollInterval = setInterval(update, 2000);
+}
+
+function closeLogs() {
+    document.getElementById('logModal').style.display = 'none';
+    if (logPollInterval) {
+        clearInterval(logPollInterval);
+        logPollInterval = null;
+    }
+}
+</script>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

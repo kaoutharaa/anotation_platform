@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <title>My Stats – NLP Annotation</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none"><rect width="40" height="40" rx="8" fill="#4f46e5"/><path d="M10 28L20 12L30 28" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="22" r="3" fill="white"/></svg>
+            <span>NLP Platform</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a th:href="@{/annotator/dashboard}" class="nav-item">⊞ Dashboard</a>
+            <a th:href="@{/annotator/stats}" class="nav-item active">📊 My Stats</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span sec:authentication="name">User</span>
+            <a th:href="@{/logout}" class="btn-logout">Logout</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="page-header">
+            <h2>My Statistics</h2>
+        </header>
+
+        <div class="stats-grid" style="grid-template-columns:repeat(4,1fr)">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#eef2ff">✅</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${stats.totalAnnotated}">0</span>
+                    <span class="stat-label">Annotated</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fff7ed">⏳</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${stats.pending}">0</span>
+                    <span class="stat-label">Pending</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#f0fdf4">📈</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${#numbers.formatDecimal(stats.completionRate,1,1) + '%'}"></span>
+                    <span class="stat-label">Completion</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fef9c3">⚡</div>
+                <div class="stat-info">
+                    <span class="stat-value" th:text="${stats.avgDurationSeconds + 's'}"></span>
+                    <span class="stat-label">Avg. Speed</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category distribution -->
+        <div class="card" th:if="${!stats.categoryDistribution.isEmpty()}">
+            <div class="card-header"><h3>Label Distribution</h3></div>
+            <div class="card-body">
+                <div th:each="entry : ${stats.categoryDistribution}" class="dist-row">
+                    <span class="dist-label" th:text="${entry.key}"></span>
+                    <div class="dist-bar-wrap">
+                        <div class="dist-bar"
+                             th:style="'width:' + ${entry.value * 100.0 / stats.totalAnnotated} + '%'"></div>
+                    </div>
+                    <span class="dist-count" th:text="${entry.value}"></span>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

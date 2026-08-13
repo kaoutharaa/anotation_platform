@@ -1,0 +1,244 @@
+@startuml NLP_Annotation_Platform_ClassDiagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle Bold
+skinparam classFontSize 13
+skinparam ArrowColor #4f46e5
+skinparam ClassBorderColor #4f46e5
+skinparam ClassBackgroundColor #f8f9ff
+skinparam NoteBackgroundColor #fff8e1
+
+title NLP Annotation Platform — Class Diagram\nENSAH 2025/2026
+
+' ==================== ENTITIES ====================
+
+package "Entities" #e8eaf6 {
+
+  class User {
+    - id: Long
+    - username: String
+    - email: String
+    - password: String
+    - role: Role
+    - enabled: boolean
+    - spammer: boolean
+    - spamScore: Double
+    - createdAt: LocalDateTime
+    - lastLoginAt: LocalDateTime
+    + getAuthorities(): Collection
+    + isAccountNonLocked(): boolean
+  }
+
+  enum "User.Role" as Role {
+    ADMIN
+    ANNOTATOR
+  }
+
+  class Dataset {
+    - id: Long
+    - name: String
+    - description: String
+    - taskType: TaskType
+    - createdAt: LocalDateTime
+  }
+
+  enum "Dataset.TaskType" as TaskType {
+    SIMILARITY
+    NLI
+    SENTIMENT
+    CUSTOM
+  }
+
+  class Category {
+    - id: Long
+    - name: String
+    - color: String
+  }
+
+  class TextSample {
+    - id: Long
+    - text1: String
+    - text2: String
+    - externalId: String
+    - assignedCount: int
+    + isPair(): boolean
+  }
+
+  class Assignment {
+    - id: Long
+    - completed: boolean
+    - assignedAt: LocalDateTime
+    - completedAt: LocalDateTime
+  }
+
+  class Annotation {
+    - id: Long
+    - annotatedAt: LocalDateTime
+    - durationSeconds: Long
+  }
+
+  class TrainingHistory {
+    - id: Long
+    - scriptType: String
+    - parameters: String
+    - accuracy: Double
+    - f1Score: Double
+    - logs: String
+    - confusionMatrix: String
+    - status: Status
+    - startedAt: LocalDateTime
+    - finishedAt: LocalDateTime
+  }
+
+  enum "TrainingHistory.Status" as THStatus {
+    RUNNING
+    COMPLETED
+    FAILED
+  }
+}
+
+' ==================== RELATIONSHIPS ====================
+
+User --> Role
+Dataset --> TaskType
+TrainingHistory --> THStatus
+
+User "1" -- "0..*" Assignment : has >
+User "1" -- "0..*" Annotation : makes >
+User "1" -- "0..*" TrainingHistory : launches >
+
+Dataset "1" *-- "0..*" Category : defines >
+Dataset "1" *-- "0..*" TextSample : contains >
+Dataset "1" *-- "0..*" TrainingHistory : tracks >
+
+TextSample "1" -- "0..*" Assignment : assigned via >
+TextSample "1" -- "0..*" Annotation : annotated via >
+
+Assignment "*" --> "1" User
+Assignment "*" --> "1" TextSample
+
+Annotation "*" --> "1" User
+Annotation "*" --> "1" TextSample
+Annotation "*" --> "1" Category : labeled with >
+
+' ==================== REPOSITORIES ====================
+
+package "Repositories" #e8f5e9 {
+  interface UserRepository
+  interface DatasetRepository
+  interface CategoryRepository
+  interface TextSampleRepository
+  interface AssignmentRepository
+  interface AnnotationRepository
+  interface TrainingHistoryRepository
+}
+
+' ==================== SERVICES ====================
+
+package "Services" #fff3e0 {
+
+  class UserService {
+    + createUser(username, email, password, role): User
+    + updateUser(id, ...): User
+    + deleteUser(id): void
+    + getAllAnnotators(): List<User>
+    + flagAsSpammer(userId, score): void
+    + clearSpamFlag(userId): void
+    + loadUserByUsername(username): UserDetails
+  }
+
+  class DatasetService {
+    + createDataset(name, desc, type): Dataset
+    + importFromCsv(datasetId, file): int
+    + importFromJson(datasetId, file): int
+    + autoAssign(datasetId, annotatorIds, n): int
+    + setCategories(datasetId, names, colors): void
+    + exportToCsv(datasetId): String
+  }
+
+  class AnnotationService {
+    + saveAnnotation(userId, sampleId, catId, duration): Annotation
+    + getPendingAssignments(userId): List<Assignment>
+    + getAnnotatorStats(userId): Map<String, Object>
+    + exportToCsv(datasetId): String
+    + exportToJson(datasetId): String
+  }
+
+  class AgreementMetricsService {
+    + computeFleissKappa(datasetId): double
+    + detectSpammers(datasetId): Map<Long, Double>
+    + interpretKappa(kappa): String
+  }
+
+  class TrainingService {
+    + initTraining(dataset, user, type, params): TrainingHistory
+    + runTrainingAsync(historyId, datasetId, ...): void
+    + getAllHistories(): List<TrainingHistory>
+    + getHistoriesForDataset(datasetId): List<TrainingHistory>
+  }
+}
+
+' ==================== CONTROLLERS ====================
+
+package "Controllers" #fce4ec {
+
+  class AuthController {
+    + loginPage(): String
+  }
+
+  class AdminController {
+    + dashboard(): String
+    + createUser(...): String
+    + importData(...): String
+    + autoAssign(...): String
+    + detectSpam(...): String
+    + launchTraining(...): String
+    + exportCsv(id): ResponseEntity
+    + exportJson(id): ResponseEntity
+  }
+
+  class AnnotatorController {
+    + dashboard(): String
+    + annotateForm(assignmentId): String
+    + saveAnnotation(...): String
+    + myStats(): String
+  }
+}
+
+' ==================== SECURITY ====================
+
+package "Config" #ede7f6 {
+  class SecurityConfig {
+    + securityFilterChain(): SecurityFilterChain
+    + passwordEncoder(): PasswordEncoder
+  }
+  class DataInitializer {
+    + run(): void
+  }
+}
+
+' ==================== WIRING ====================
+
+UserService --> UserRepository
+DatasetService --> DatasetRepository
+DatasetService --> CategoryRepository
+DatasetService --> TextSampleRepository
+DatasetService --> AssignmentRepository
+AnnotationService --> AnnotationRepository
+AnnotationService --> AssignmentRepository
+AgreementMetricsService --> AnnotationRepository
+TrainingService --> TrainingHistoryRepository
+TrainingService --> AnnotationService
+
+AdminController --> UserService
+AdminController --> DatasetService
+AdminController --> AnnotationService
+AdminController --> AgreementMetricsService
+AdminController --> TrainingService
+
+AnnotatorController --> AnnotationService
+AnnotatorController --> DatasetService
+
+SecurityConfig --> UserService
+
+@enduml
